@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weight Loss Planner</title>
+<style>
+  :root { --bg:#f5f7f4; --card:#ffffff; --ink:#1d2a22; --muted:#5f6f64; --accent:#2e8b57; --line:#d9e2dc; --warn:#d9822b; --red:#8a4b4b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111815; --card:#1a2420; --ink:#e7f0ea; --muted:#9bb0a3; --accent:#4cc38a; --line:#2c3a33; --red:#a96464; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); padding:20px; }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .grid { display:grid; gap:16px; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  h3 { font-size: .95rem; margin: 16px 0 8px; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin-top:10px; }
+  input, select { width:100%; padding:8px 10px; margin-top:4px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:1rem; }
+  input.small { width:90px; padding:6px 8px; }
+  .stat { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .stat:last-child { border-bottom:none; }
+  .big { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+  .muted { color: var(--muted); font-size:.9rem; }
+  .bar { height:12px; background:var(--line); border-radius:6px; overflow:hidden; margin-top:8px; }
+  .bar > div { height:100%; background:var(--accent); width:0%; transition: width .4s; }
+  ul { padding-left: 18px; margin: 8px 0 0; }
+  li { margin: 6px 0; }
+  button { margin-top:10px; padding:8px 14px; border:none; border-radius:8px; background:var(--accent); color:#fff; font-size:.95rem; cursor:pointer; margin-right:6px; }
+  button.alt { background:var(--red); }
+  button.tab { background:transparent; color:var(--ink); border:1px solid var(--line); margin:0 6px 6px 0; }
+  button.tab.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .warn { border-left: 4px solid var(--warn); padding: 10px 12px; background: var(--card); border-radius: 8px; margin-top: 16px; font-size:.9rem; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; font-size:.8rem; text-transform:uppercase; letter-spacing:.03em; }
+  .pane { display:none; }
+  .pane.on { display:block; }
+  .chart { width:100%; height:auto; display:block; }
+  .chart text { fill: var(--muted); font-size: 11px; }
+  .legend { font-size:.8rem; color:var(--muted); margin-top:6px; }
+  .check-row { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:1rem; }
+  .check-row input[type=checkbox] { width:18px; height:18px; margin:0; }
+  .ok { color: var(--accent); font-weight:600; }
+  .no { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Weight Loss Planner</h1>
+  <p class="sub">Plan, train, and track. Training starts 1 January 2027.</p>
+
+  <div>
+    <button class="tab on" data-tab="plan">Plan and progress</button>
+    <button class="tab" data-tab="training">Training split</button>
+    <button class="tab" data-tab="workout">Workout log</button>
+    <button class="tab" data-tab="checklist">Daily checklist</button>
+  </div>
+
+  <!-- ===== PLAN TAB ===== -->
+  <div class="pane on" id="pane-plan">
+    <div class="grid">
+      <div class="card">
+        <h2>Your details</h2>
+        <label>Age (years)<input id="age" type="number" value="19" min="10" max="100"></label>
+        <label>Sex
+          <select id="sex"><option value="male" selected>Male</option><option value="female">Female</option></select>
+        </label>
+        <label>Height (cm)<input id="height" type="number" value="175" min="120" max="230"></label>
+        <label>Starting weight (kg)<input id="current" type="number" value="120" min="30" max="300"></label>
+        <label>Goal weight (kg)<input id="goal" type="number" value="80" min="30" max="300"></label>
+        <label>Activity level
+          <select id="activity">
+            <option value="1.2">Mostly sitting</option>
+            <option value="1.375" selected>Light activity (1-3 days/week)</option>
+            <option value="1.55">Moderate (3-5 days/week)</option>
+            <option value="1.725">Very active (6-7 days/week)</option>
+          </select>
+        </label>
+        <label>Weekly loss target (kg)
+          <select id="rate">
+            <option value="0.25">0.25 kg/week (slow)</option>
+            <option value="0.5" selected>0.5 kg/week (recommended)</option>
+            <option value="0.75">0.75 kg/week (faster)</option>
+          </select>
+        </label>
+        <button id="calc">Update plan</button>
+      </div>
+
+      <div class="card">
+        <h2>Your numbers</h2>
+        <div class="stat"><span>Body Mass Index (BMI)</span><span id="bmi">-</span></div>
+        <div class="stat"><span>Maintenance calories/day</span><span id="tdee">-</span></div>
+        <div class="stat"><span>Daily target calories</span><span id="target">-</span></div>
+        <div class="stat"><span>Protein target/day</span><span id="protein">-</span></div>
+        <div class="stat"><span>Weight to lose</span><span id="toLose">-</span></div>
+        <div class="stat"><span>Estimated time</span><span id="time">-</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Weight progress</h2>
+      <div class="big" id="pct">0%</div>
+      <div class="muted" id="progressText">Log your weight below to see your progress.</div>
+      <div class="bar"><div id="bar"></div></div>
+      <div style="margin-top:14px" id="weightChart"></div>
+      <div class="legend">Blue line: your logged weight. Dashed line: your goal weight.</div>
+      <div class="grid" style="margin-top:12px">
+        <div>
+          <label>Log today's weight (kg)<input id="log" type="number" step="0.1" min="30" max="300"></label>
+          <label>Date<input id="logDate" type="date"></label>
+          <button id="saveWeight">Save weight</button>
+        </div>
+        <div>
+          <h3>Weight history</h3>
+          <div class="table-wrap">
+            <table><thead><tr><th>Date</th><th>Weight</th><th>Change</th><th></th></tr></thead><tbody id="weightRows"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Projected milestones</h2>
+      <div class="table-wrap">
+        <table id="milestones"><thead><tr><th>Weight</th><th>Approx. date</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TRAINING TAB ===== -->
+  <div class="pane" id="pane-training">
+    <div class="card">
+      <h2>How this works</h2>
+      <ul>
+        <li><strong>Every day:</strong> 10,000 steps, 30 minutes of cardio, and gym.</li>
+        <li><strong>Reps and sets:</strong> Shown in each table. Use weight where the last 2 reps are hard but your form stays good.</li>
+        <li><strong>Rest:</strong> 60 to 90 seconds between sets unless the table says otherwise.</li>
+        <li><strong>Progress:</strong> When every set hits the top of the rep range with good form, add 2.5 to 5 kg.</li>
+        <li><strong>Phases:</strong> Each phase lasts 4 weeks, and the split changes at the start of the next one.</li>
+        <li><strong>Joints first:</strong> Use machines and the incline or bike before heavy free weights, especially in Phase 1.</li>
+      </ul>
+    </div>
+
+    <div>
+      <button class="tab on" data-phase="1">Phase 1: Foundation (1 Jan to 28 Jan)</button>
+      <button class="tab" data-phase="2">Phase 2: Upper/Lower (29 Jan to 25 Feb)</button>
+      <button class="tab" data-phase="3">Phase 3: Circuits (26 Feb to 25 Mar)</button>
+      <button class="tab" data-phase="4">Phase 4: Strength (26 Mar to 22 Apr)</button>
+    </div>
+    <div class="card" id="phase-body"></div>
+
+    <div class="card">
+      <h2>Saturday and Sunday (every phase)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Day</th><th>Session</th><th>Details</th></tr></thead>
+          <tbody>
+            <tr><td>Sat</td><td>Cardio and Core</td><td>5 min warm-up. 30 to 40 min intervals (2 min moderate, 1 min harder), 6 to 8 rounds, then 5 min easy. Core circuit: 3 rounds of plank 30-45 sec, dead bug 10 each side, bird dog 10 each side, bicycle crunch 15 each side, hollow hold 20 sec. 60 sec rest between rounds.</td></tr>
+            <tr><td>Sun</td><td>Light Gym</td><td>20 min mobility, 2 easy sets of any machine you enjoy, then 30 min cardio.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== WORKOUT LOG TAB ===== -->
+  <div class="pane" id="pane-workout">
+    <div class="card">
+      <h2>Record a workout</h2>
+      <div class="grid">
+        <div>
+          <label>Date<input id="wDate" type="date"></label>
+          <label>Phase
+            <select id="wPhase">
+              <option value="1">Phase 1: Foundation</option>
+              <option value="2">Phase 2: Upper/Lower</option>
+              <option value="3">Phase 3: Circuits</option>
+              <option value="4">Phase 4: Strength</option>
+            </select>
+          </label>
+          <label>Session
+            <select id="wDay"></select>
+          </label>
+        </div>
+        <div>
+          <label>Cardio minutes done<input id="wCardio" type="number" min="0" max="240" value="30"></label>
+          <label>Steps today<input id="wSteps" type="number" min="0" max="50000" value="10000"></label>
+          <label>Notes<input id="wNotes" type="text" placeholder="How did it feel?"></label>
+        </div>
+      </div>
+      <h3>Exercises (enter the weight you used, and the reps you completed)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Exercise</th><th>Sets x reps (plan)</th><th>Weight (kg)</th><th>Reps done</th></tr></thead>
+          <tbody id="wRows"></tbody>
+        </table>
+      </div>
+      <button id="saveWorkout">Save workout</button>
+      <button id="cancelWorkout" class="alt" style="background:var(--red)">Clear form</button>
+    </div>
+
+    <div class="card">
+      <h2>Workout history</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Phase</th><th>Session</th><th>Exercise</th><th>Sets x reps (plan)</th><th>Weight</th><th>Reps done</th><th>Cardio</th><th>Steps</th><th>Notes</th><th></th></tr></thead>
+          <tbody id="historyRows"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="historyEmpty"></p>
+    </div>
+  </div>
+
+  <!-- ===== CHECKLIST TAB ===== -->
+  <div class="pane" id="pane-checklist">
+    <div class="card">
+      <h2>Today's checklist</h2>
+      <p class="muted" id="todayLabel"></p>
+      <div id="checks"></div>
+      <div style="margin-top:12px"><span id="todayScore" class="muted"></span></div>
+    </div>
+
+    <div class="card">
+      <h2>Checklist progress (last 14 days)</h2>
+      <div id="checkChart"></div>
+      <div class="legend">Each bar shows how many of the 6 daily items you ticked on that day.</div>
+    </div>
+
+    <div class="card">
+      <h2>Checklist history</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Done</th><th>Score</th><th>Items ticked</th></tr></thead>
+          <tbody id="checkRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="warn">
+    <strong>Please read:</strong> This planner gives estimates, not medical advice. Get a medical check before you start, especially if you have high blood pressure, diabetes, joint problems, or symptoms. Stop and get medical advice if you have chest pain, dizziness, unusual shortness of breath, or sharp joint pain. Do not go below 1,500 calories a day without medical supervision, and avoid crash diets, laxatives, or fasting that leaves you unwell.
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const KEYS = { weight: "wlp_weight_v2", workouts: "wlp_workouts_v2", checks: "wlp_checks_v2", settings: "wlp_settings_v2" };
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const todayISO = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+  const niceDate = iso => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+  // ================= PLAN =================
+  function num(id) { return parseFloat($(id).value); }
+
+  function calc() {
+    const age = num("age"), h = num("height"), w = num("current"), goal = num("goal");
+    const male = $("sex").value === "male";
+    const act = parseFloat($("activity").value);
+    const rate = parseFloat($("rate").value);
+
+    const bmi = w / ((h / 100) ** 2);
+    const bmr = 10 * w + 6.25 * h - 5 * age + (male ? 5 : -161);
+    const tdee = Math.round(bmr * act);
+    const target = Math.max(male ? 1500 : 1200, tdee - Math.round(rate * 7700 / 7));
+    const protein = Math.round(w * 1.6);
+    const toLose = Math.max(0, w - goal);
+    const weeks = rate > 0 ? toLose / rate : 0;
+
+    $("bmi").textContent = bmi.toFixed(1);
+    $("tdee").textContent = tdee.toLocaleString() + " kcal";
+    $("target").textContent = target.toLocaleString() + " kcal";
+    $("protein").textContent = protein + " g";
+    $("toLose").textContent = toLose.toFixed(1) + " kg";
+    $("time").textContent = weeks ? `${Math.round(weeks)} weeks (~${(weeks / 4.33).toFixed(0)} months)` : "-";
+
+    save(KEYS.settings, { start: w, goal, rate });
+    buildMilestones(w, goal, rate);
+    renderWeight();
+  }
+
+  function buildMilestones(start, goal, rate) {
+    const tbody = $("milestones").querySelector("tbody");
+    tbody.innerHTML = "";
+    if (start <= goal) return;
+    const step = Math.max(5, Math.ceil((start - goal) / 6 / 5) * 5);
+    const now = new Date();
+    const fmt = d => d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+    for (let wt = start - step; wt >= goal; wt -= step) {
+      const d = new Date(now.getTime() + ((start - wt) / rate) * 7 * 86400000);
+      tbody.insertAdjacentHTML("beforeend", `<tr><td>${wt.toFixed(0)} kg</td><td>${fmt(d)}</td></tr>`);
+    }
+    const wd = new Date(now.getTime() + ((start - goal) / rate) * 7 * 86400000);
+    tbody.insertAdjacentHTML("beforeend", `<tr><td><strong>${goal} kg (goal)</strong></td><td>${fmt(wd)}</td></tr>`);
+  }
+
+  // Weight entries: [{date:"YYYY-MM-DD", kg:number}], one per date (latest wins)
+  function weightEntries() {
+    return load(KEYS.weight, []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  function renderWeight() {
+    const s = load(KEYS.settings, { start: num("current"), goal: num("goal"), rate: 0.5 });
+    const entries = weightEntries();
+    const latest = entries.length ? entries[entries.length - 1].kg : s.start;
+    const total = s.start - s.goal;
+    const done = Math.min(total, Math.max(0, s.start - latest));
+    const pct = total > 0 ? Math.round(done / total * 100) : 0;
+    $("pct").textContent = pct + "%";
+    $("bar").style.width = pct + "%";
+    $("progressText").textContent = entries.length
+      ? `Latest: ${latest.toFixed(1)} kg. Lost ${done.toFixed(1)} kg of ${total.toFixed(1)} kg.`
+      : "Log your weight below to see your progress.";
+
+    // Line chart
+    const W = 640, H = 240, P = { l: 48, r: 16, t: 16, b: 32 };
+    const pts = [{ date: "start", kg: s.start }, ...entries];
+    const ys = pts.map(p => p.kg).concat([s.goal]);
+    const minY = Math.floor(Math.min(...ys) - 2), maxY = Math.ceil(Math.max(...ys) + 2);
+    const x = i => P.l + (pts.length === 1 ? 0 : i / (pts.length - 1)) * (W - P.l - P.r);
+    const y = v => P.t + (maxY - v) / (maxY - minY || 1) * (H - P.t - P.b);
+    let grid = "";
+    for (let v = minY; v <= maxY; v += Math.max(1, Math.round((maxY - minY) / 5))) {
+      grid += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    }
+    const path = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.kg).toFixed(1)}`).join(" ");
+    const dots = pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.kg)}" r="4" fill="var(--accent)"><title>${p.date === "start" ? "Start" : niceDate(p.date)}: ${p.kg} kg</title></circle>`).join("");
+    const labelIdx = pts.length > 1 ? [0, pts.length - 1] : [0];
+    const xl = labelIdx.map(i => `<text x="${x(i)}" y="${H - 8}" text-anchor="${i ? "end" : "start"}">${pts[i].date === "start" ? "Start" : niceDate(pts[i].date)}</text>`).join("");
+    $("weightChart").innerHTML = `
+      <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+        ${grid}
+        <line x1="${P.l}" x2="${W - P.r}" y1="${y(s.goal)}" y2="${y(s.goal)}" stroke="var(--warn)" stroke-dasharray="6 4"/>
+        <text x="${W - P.r}" y="${y(s.goal) - 6}" text-anchor="end" fill="var(--warn)">Goal ${s.goal} kg</text>
+        <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+        ${dots}${xl}
+      </svg>`;
+
+    // History table, newest first, with change from previous entry
+    const rows = entries.slice().reverse().map((e, idx, arr) => {
+      const prev = arr[idx + 1] ? arr[idx + 1].kg : s.start;
+      const diff = e.kg - prev;
+      const cls = diff <= 0 ? "ok" : "no";
+      return `<tr><td>${niceDate(e.date)}</td><td>${e.kg.toFixed(1)} kg</td><td class="${cls}">${diff > 0 ? "+" : ""}${diff.toFixed(1)}</td><td><button class="alt" data-del-weight="${e.date}" style="margin:0;padding:4px 8px">Delete</button></td></tr>`;
+    });
+    $("weightRows").innerHTML = rows.join("") || `<tr><td colspan="4" class="muted">No weights logged yet.</td></tr>`;
+  }
+
+  $("calc").addEventListener("click", calc);
+  $("saveWeight").addEventListener("click", () => {
+    const v = parseFloat($("log").value);
+    const date = $("logDate").value || todayISO();
+    if (!v || v < 30) return;
+    const list = load(KEYS.weight, []).filter(e => e.date !== date);
+    list.push({ date, kg: v });
+    save(KEYS.weight, list);
+    $("log").value = "";
+    renderWeight();
+  });
+  $("weightRows").addEventListener("click", e => {
+    const d = e.target.dataset.delWeight;
+    if (!d) return;
+    save(KEYS.weight, load(KEYS.weight, []).filter(x => x.date !== d));
+    renderWeight();
+  });
+
+  // ================= TRAINING DATA =================
+  // Each exercise: [name, sets, reps, note]
+  const PHASES = {
+    1: { name: "Phase 1: Foundation", note: "Learn good form with full-body sessions. Add weight only when every set is clean.", days: {
+      "Mon - Full Body A": [
+        ["Leg press", "3", "12-15", "Machine"],
+        ["Chest press machine", "3", "10-12", "Machine"],
+        ["Lat pulldown", "3", "10-12", "Machine"],
+        ["Leg curl", "3", "12-15", "Machine"],
+        ["Plank", "3", "30 sec", "Core"]],
+      "Tue - Full Body B": [
+        ["Goblet squat to box", "3", "10-12", "Dumbbell"],
+        ["Dumbbell row", "3", "10 each side", "Dumbbell"],
+        ["Incline dumbbell press", "3", "10-12", "Dumbbell"],
+        ["Glute bridge", "3", "15", "Bodyweight"],
+        ["Dead bug", "3", "10 each side", "Core"]],
+      "Wed - Full Body C": [
+        ["Seated cable row", "3", "12", "Machine"],
+        ["Machine shoulder press", "3", "10-12", "Machine"],
+        ["Hip thrust", "3", "12", "Bodyweight or bar"],
+        ["Leg extension", "3", "12-15", "Machine"],
+        ["Side plank", "3", "20 sec each side", "Core"]],
+      "Thu - Full Body A": [
+        ["Leg press", "3", "12-15", "Same as Monday, add weight if clean"],
+        ["Chest press machine", "3", "10-12", "Same as Monday"],
+        ["Lat pulldown", "3", "10-12", "Same as Monday"],
+        ["Leg curl", "3", "12-15", "Same as Monday"],
+        ["Plank", "3", "30 sec", "Same as Monday"]],
+      "Fri - Full Body B": [
+        ["Goblet squat to box", "3", "10-12", "Same as Tuesday"],
+        ["Dumbbell row", "3", "10 each side", "Same as Tuesday"],
+        ["Incline dumbbell press", "3", "10-12", "Same as Tuesday"],
+        ["Glute bridge", "3", "15", "Same as Tuesday"],
+        ["Dead bug", "3", "10 each side", "Same as Tuesday"]]
+    }},
+    2: { name: "Phase 2: Upper/Lower Power", note: "Heavier sets on the big lifts. Rest 90 seconds on the first two exercises each day.", days: {
+      "Mon - Upper A": [
+        ["Chest press", "4", "8-10", "Machine"],
+        ["Lat pulldown", "4", "8-10", "Machine"],
+        ["Machine row", "3", "10-12", "Machine"],
+        ["Dumbbell curl", "3", "12", "Dumbbell"],
+        ["Rope triceps pushdown", "3", "12", "Cable"]],
+      "Tue - Lower A": [
+        ["Leg press", "4", "8-10", "Machine"],
+        ["Dumbbell Romanian deadlift", "3", "10", "Dumbbell"],
+        ["Leg curl", "3", "12", "Machine"],
+        ["Standing calf raise", "3", "15", "Machine"],
+        ["Plank", "3", "30 sec", "Core"]],
+      "Wed - Upper B": [
+        ["Incline dumbbell press", "4", "8-10", "Dumbbell"],
+        ["Seated cable row", "4", "10", "Cable"],
+        ["Lateral raise", "3", "12-15", "Dumbbell"],
+        ["Face pull", "3", "12", "Cable"],
+        ["Hammer curl", "3", "12", "Dumbbell"]],
+      "Thu - Lower B": [
+        ["Goblet squat", "4", "10", "Dumbbell"],
+        ["Hip thrust", "3", "10-12", "Bar or machine"],
+        ["Leg extension", "3", "12", "Machine"],
+        ["Hip abduction machine", "3", "15", "Machine"],
+        ["Dead bug", "3", "10 each side", "Core"]],
+      "Fri - Upper C": [
+        ["Machine shoulder press", "3", "10", "Machine"],
+        ["Wide-grip pulldown", "3", "10", "Cable"],
+        ["Dumbbell bench press", "3", "10", "Dumbbell"],
+        ["Reverse pec deck", "3", "12", "Machine"],
+        ["Overhead triceps extension", "3", "12", "Cable or dumbbell"]]
+    }},
+    3: { name: "Phase 3: Circuit Strength", note: "Supersets: two exercises back to back with no rest between them, then rest 60 to 90 seconds before the next round.", days: {
+      "Mon - Chest and Back": [
+        ["Chest press + seated row (superset)", "3 rounds", "10 + 10", "Machine"],
+        ["Incline press + lat pulldown (superset)", "3 rounds", "10 + 10", "Machine and dumbbell"],
+        ["Cable crunch + plank (superset)", "3 rounds", "15 + 30 sec", "Core"]],
+      "Tue - Legs and Glutes": [
+        ["Leg press + leg curl (superset)", "3 rounds", "12 + 12", "Machine"],
+        ["Goblet squat + hip thrust (superset)", "3 rounds", "10 + 12", "Dumbbell and bar"],
+        ["Calf raise + step-ups on low box (superset)", "3 rounds", "15 + 10 each leg", "Machine and box"]],
+      "Wed - Shoulders and Arms": [
+        ["Shoulder press + reverse pec deck (superset)", "3 rounds", "10 + 12", "Machine"],
+        ["Lateral raise + dumbbell curl (superset)", "3 rounds", "12 + 12", "Dumbbell"],
+        ["Triceps pushdown + bicycle crunch (superset)", "3 rounds", "12 + 15 each side", "Cable and core"]],
+      "Thu - Full Body Conditioning": [
+        ["Circuit of 8 stations, pick from Phases 1 and 2", "3 rounds", "30 sec work, 30 sec rest", "Mix of machines and bodyweight"]],
+      "Fri - Strength Test": [
+        ["Chest press", "Work up to", "1 set of 8", "Record the weight"],
+        ["Seated row", "Work up to", "1 set of 8", "Record the weight"],
+        ["Leg press", "Work up to", "1 set of 8", "Record the weight"],
+        ["Shoulder press", "Work up to", "1 set of 8", "Record the weight"]]
+    }},
+    4: { name: "Phase 4: Strength and Stamina", note: "A challenge phase with heavier weights and extra fat-burning work. Start lighter if you are still sore from Phase 3.", days: {
+      "Mon - Push": [
+        ["Chest press", "4", "6-8", "Machine"],
+        ["Incline dumbbell press", "3", "10", "Dumbbell"],
+        ["Machine shoulder press", "3", "10", "Machine"],
+        ["Lateral raise", "3", "15", "Dumbbell"],
+        ["Triceps pushdown", "3", "12", "Cable"]],
+      "Tue - Pull": [
+        ["Lat pulldown", "4", "8-10", "Machine"],
+        ["Seated row", "4", "8-10", "Machine"],
+        ["Face pull", "3", "15", "Cable"],
+        ["Dumbbell curl", "3", "12", "Dumbbell"],
+        ["Reverse pec deck", "3", "12", "Machine"]],
+      "Wed - Legs": [
+        ["Leg press", "4", "8-10", "Machine"],
+        ["Leg curl", "3", "12", "Machine"],
+        ["Hip thrust", "3", "10", "Bar or machine"],
+        ["Leg extension", "3", "12", "Machine"],
+        ["Standing calf raise", "4", "15", "Machine"]],
+      "Thu - Fat-Burn Circuit": [
+        ["Easy bike sprint", "4 rounds", "40 sec", "Bike, rest 30 sec between rounds"],
+        ["Step-ups", "4 rounds", "40 sec", "Low box"],
+        ["Cable row", "4 rounds", "40 sec", "Cable"]],
+      "Fri - Upper Mix": [
+        ["Your favourite exercises from Phases 2 and 3", "3", "10-12", "Pick 4 to 5 exercises"]]
+    }}
+  };
+
+  const SESSIONS_ALL = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+  function renderPhase(n) {
+    const p = PHASES[n];
+    let html = `<h2>${p.name}</h2><p class="muted">${p.note}</p>`;
+    for (const [dayName, exercises] of Object.entries(p.days)) {
+      html += `<h3>${dayName}</h3><div class="table-wrap"><table>
+        <thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>Notes</th></tr></thead><tbody>` +
+        exercises.map(([ex, s, r, note]) => `<tr><td>${ex}</td><td>${s}</td><td>${r}</td><td class="muted">${note}</td></tr>`).join("") +
+        `</tbody></table></div>`;
+    }
+    html += `<p class="muted" style="margin-top:12px">Every day also includes 10,000 steps and 30 minutes of cardio. Sat and Sun are on the training tab below the phase tables.</p>`;
+    $("phase-body").innerHTML = html;
+  }
+
+  document.querySelectorAll("button.tab[data-phase]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("button.tab[data-phase]").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+      renderPhase(btn.dataset.phase);
+    });
+  });
+  renderPhase(1);
+
+  // ================= WORKOUT LOG =================
+  function fillDays() {
+    const n = $("wPhase").value;
+    const days = Object.keys(PHASES[n].days);
+    $("wDay").innerHTML = days.map(d => `<option>${d}</option>`).join("");
+    renderWorkoutRows();
+  }
+
+  function renderWorkoutRows() {
+    const n = $("wPhase").value;
+    const day = $("wDay").value;
+    const ex = (PHASES[n].days[day] || []);
+    $("wRows").innerHTML = ex.map(([name, s, r], i) =>
+      `<tr><td>${name}</td><td class="muted">${s} x ${r}</td>
+        <td><input class="small" type="number" step="0.5" min="0" data-w="${i}" placeholder="kg"></td>
+        <td><input class="small" type="number" min="0" data-r="${i}" placeholder="reps"></td></tr>`
+    ).join("");
+  }
+
+  $("wPhase").addEventListener("change", fillDays);
+  $("wDay").addEventListener("change", renderWorkoutRows);
+  $("wDate").value = todayISO();
+
+  $("saveWorkout").addEventListener("click", () => {
+    const date = $("wDate").value || todayISO();
+    const n = $("wPhase").value, day = $("wDay").value;
+    const ex = PHASES[n].days[day] || [];
+    const entries = load(KEYS.workouts, []);
+    let count = 0;
+    ex.forEach(([name, s, r], i) => {
+      const kg = $(`wRows`).querySelector(`[data-w="${i}"]`)?.value;
+      const reps = $(`wRows`).querySelector(`[data-r="${i}"]`)?.value;
+      if (kg === "" && reps === "") return;
+      entries.push({ date, phase: n, session: day, exercise: name, planned: `${s} x ${r}`, kg: kg === "" ? null : parseFloat(kg), reps: reps === "" ? null : parseInt(reps, 10), cardio: $("wCardio").value, steps: $("wSteps").value, notes: $("wNotes").value.trim(), id: Date.now() + "-" + i });
+      count++;
+    });
+    if (!count) { alert("Enter at least one weight or rep count first."); return; }
+    save(KEYS.workouts, entries);
+    renderWorkoutRows();
+    renderHistory();
+    alert(`Saved ${count} exercise${count > 1 ? "s" : ""}.`);
+  });
+
+  $("cancelWorkout").addEventListener("click", renderWorkoutRows);
+
+  function renderHistory() {
+    const entries = load(KEYS.workouts, []).slice().sort((a, b) => b.date.localeCompare(a.date) || (b.id > a.id ? 1 : -1));
+    $("historyRows").innerHTML = entries.map(e =>
+      `<tr><td>${niceDate(e.date)}</td><td>${e.phase}</td><td>${e.session}</td><td>${e.exercise}</td><td>${e.planned}</td>
+       <td>${e.kg ?? "-"}</td><td>${e.reps ?? "-"}</td><td>${e.cardio ? e.cardio + " min" : "-"}</td><td>${e.steps || "-"}</td>
+       <td class="muted">${e.notes || ""}</td>
+       <td><button class="alt" style="margin:0;padding:4px 8px" data-del-workout="${e.id}">Delete</button></td></tr>`
+    ).join("");
+    $("historyEmpty").textContent = entries.length ? "" : "No workouts saved yet.";
+  }
+
+  $("historyRows").addEventListener("click", e => {
+    const id = e.target.dataset.delWorkout;
+    if (!id) return;
+    save(KEYS.workouts, load(KEYS.workouts, []).filter(x => x.id !== id));
+    renderHistory();
+  });
+
+  // ================= CHECKLIST =================
+  const ITEMS = [
+    "10,000 steps",
+    "30 min cardio",
+    "Gym session done",
+    "Protein target met",
+    "Calories within target",
+    "Water and 7+ hours sleep"
+  ];
+
+  function renderChecks() {
+    const date = todayISO();
+    const all = load(KEYS.checks, {});
+    const today = all[date] || {};
+    $("todayLabel").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    $("checks").innerHTML = ITEMS.map((label, i) =>
+      `<label class="check-row"><input type="checkbox" data-i="${i}" ${today[i] ? "checked" : ""}>${label}</label>`
+    ).join("");
+    const score = ITEMS.filter((_, i) => today[i]).length;
+    $("todayScore").textContent = `${score} of ${ITEMS.length} done today`;
+    renderCheckChart();
+    renderCheckHistory();
+  }
+
+  $("checks").addEventListener("change", e => {
+    if (!e.target.matches("input[type=checkbox]")) return;
+    const all = load(KEYS.checks, {});
+    const date = todayISO();
+    all[date] = all[date] || {};
+    all[date][e.target.dataset.i] = e.target.checked;
+    save(KEYS.checks, all);
+    renderChecks();
+  });
+
+  function lastNDates(n) {
+    const out = [];
+    const d = new Date();
+    for (let i = n - 1; i >= 0; i--) {
+      const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - i);
+      out.push(x.toLocaleDateString("en-CA"));
+    }
+    return out;
+  }
+
+  function renderCheckChart() {
+    const all = load(KEYS.checks, {});
+    const dates = lastNDates(14);
+    const W = 640, H = 200, P = { l: 30, r: 10, t: 10, b: 28 };
+    const bw = (W - P.l - P.r) / dates.length;
+    const bars = dates.map((d, i) => {
+      const score = ITEMS.filter((_, k) => (all[d] || {})[k]).length;
+      const h = (score / ITEMS.length) * (H - P.t - P.b);
+      const x = P.l + i * bw + 4;
+      const yTop = H - P.b - h;
+      const label = new Date(d + "T00:00:00").getDate();
+      return `<rect x="${x}" y="${yTop}" width="${bw - 8}" height="${h}" rx="3" fill="var(--accent)" opacity="${score ? 1 : 0.15}"><title>${niceDate(d)}: ${score} of ${ITEMS.length}</title></rect>
+              <text x="${x + (bw - 8) / 2}" y="${H - 10}" text-anchor="middle">${label}</text>`;
+    }).join("");
+    const axis = [0, 3, 6].map(v => {
+      const y = H - P.b - (v / ITEMS.length) * (H - P.t - P.b);
+      return `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${P.l - 6}" y="${y + 4}" text-anchor="end">${v}</text>`;
+    }).join("");
+    $("checkChart").innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${axis}${bars}</svg>`;
+  }
+
+  function renderCheckHistory() {
+    const all = load(KEYS.checks, {});
+    const dates = Object.keys(all).sort().reverse();
+    $("checkRows").innerHTML = dates.map(d => {
+      const ticked = ITEMS.filter((_, k) => all[d][k]);
+      const score = ticked.length;
+      const pct = Math.round(score / ITEMS.length * 100);
+      return `<tr><td>${niceDate(d)}</td><td>${score} / ${ITEMS.length}</td><td class="${pct >= 80 ? "ok" : "no"}">${pct}%</td><td class="muted">${ticked.join(", ") || "-"}</td></tr>`;
+    }).join("") || `<tr><td colspan="4" class="muted">No checklist history yet.</td></tr>`;
+  }
+
+  // ================= TABS =================
+  document.querySelectorAll("button.tab[data-tab]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("button.tab[data-tab]").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+      document.querySelectorAll(".pane").forEach(p => p.classList.remove("on"));
+      $("pane-" + btn.dataset.tab).classList.add("on");
+    });
+  });
+
+  // ================= INIT =================
+  $("logDate").value = todayISO();
+  calc();
+  fillDays();
+  renderHistory();
+  renderChecks();
+</script>
+</body>
+</html>
